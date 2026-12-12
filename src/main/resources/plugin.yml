@@ -1,0 +1,16 @@
+name: BedrockVoiceBridge
+version: '${version}'
+main: dev.vcbridge.BridgePlugin
+api-version: '1.20'
+description: Bridges Simple Voice Chat groups with Bedrock players that use the Android voice chat mod.
+author: bamdaniyanaresh-png
+depend: [voicechat]
+commands:
+  vcbridge:
+    description: Bedrock Voice Bridge status and reload
+    usage: /vcbridge <status|reload>
+    permission: vcbridge.admin
+permissions:
+  vcbridge.admin:
+    description: Use /vcbridge
+    default: op
