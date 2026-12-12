@@ -12,7 +12,7 @@ import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.logging.Logger;
 
-/*
+/**
  * One bridge = one Simple Voice Chat group  <->  one room of the {@link Gateway}.
  * <ul>
  *   <li>A Java player talks in the group  -> the Opus frame goes to the Bedrock players of the room.</li>
@@ -180,4 +180,4 @@ final class Bridge implements Gateway.BridgeHandler {
                 + ", Java players in group: " + members.size()
                 + (group == null ? ", group: not created yet" : "");
     }
-              }
+}
