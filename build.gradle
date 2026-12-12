@@ -1,0 +1,35 @@
+plugins {
+    id 'java'
+}
+
+group = 'dev.vcbridge'
+version = project.findProperty('pluginVersion') ?: '0.1.0'
+
+repositories {
+    mavenCentral()
+    maven { url = 'https://repo.papermc.io/repository/maven-public/' }
+    maven { url = 'https://maven.maxhenkel.de/repository/public' }
+}
+
+dependencies {
+    compileOnly "io.papermc.paper:paper-api:${paperApiVersion}"
+    compileOnly "de.maxhenkel.voicechat:voicechat-api:${voicechatApiVersion}"
+    compileOnly 'com.google.code.findbugs:jsr305:3.0.2'
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'
+    options.release = 21 // runs on Java 21 and newer (also Java 25)
+}
+
+processResources {
+    def props = [version: project.version.toString()]
+    inputs.properties props
+    filesMatching('plugin.yml') {
+        expand props
+    }
+}
+
+jar {
+    archiveBaseName = 'BedrockVoiceBridge'
+}
