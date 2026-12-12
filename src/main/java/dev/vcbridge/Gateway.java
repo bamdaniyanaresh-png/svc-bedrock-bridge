@@ -130,7 +130,7 @@ final class Gateway {
         socket.close();
     }
 
-    // ------------------------------------------------------------------ bridge side
+    //------ bridge side
 
     void registerBridge(String roomKey, BridgeHandler handler) {
         bridges.put(roomKey, handler);
@@ -178,7 +178,7 @@ final class Gateway {
         return n;
     }
 
-    // ------------------------------------------------------------------ network
+    // ---- network
 
     private void readLoop() {
         byte[] buf = new byte[1500];
@@ -282,7 +282,7 @@ final class Gateway {
         }
     }
 
-    // ------------------------------------------------------------------ membership
+    // ------- membership
 
     private synchronized BedrockClient join(InetSocketAddress address, String roomKey) {
         BedrockClient existing = clients.get(address);
