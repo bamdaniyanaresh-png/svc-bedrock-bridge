@@ -1,0 +1,29 @@
+# Bedrock Voice Bridge
+#
+# This plugin is the voice server of the Android (LeviLauncher) mod. The mod connects to THIS server,
+# so no separate relay (Termux / server.py) is needed.
+gateway:
+  # "" = listen on all addresses of this machine
+  bind: ""
+  # UDP port that the Android mod connects to. It must be open (firewall / hosting panel) and it must be
+  # different from the port of Simple Voice Chat (24454 by default).
+  port: 24455
+  # Between Bedrock players: voice fades with distance up to this many blocks (needs the position hook of the mod)
+  range: 48
+  # false = only the rooms listed in "bridges" below are allowed (recommended).
+  # true  = every Room/PIN of the mod works as a plain Bedrock-only voice room.
+  allow-other-rooms: false
+
+# Every bridge connects ONE Simple Voice Chat group with ONE room of the Android mod.
+#  name:     name of the voice group that Java players join (in the Simple Voice Chat menu)
+#  password: optional group password ("" = none)
+#  room:     Room number set in the Android mod (1-99)
+#  pin:      Room PIN set in the Android mod (letters/numbers, not case sensitive). Use a hard one!
+bridges:
+  - name: "Bedrock Bridge"
+    password: ""
+    room: 4
+    pin: "changeme"
+
+# Prints connection problems in the console.
+debug: false
