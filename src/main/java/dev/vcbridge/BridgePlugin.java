@@ -85,7 +85,7 @@ public final class BridgePlugin extends JavaPlugin {
         }
     }
 
-    // ------------------------------------------------------------------ config
+    // ---- config
 
     /** Starts the voice gateway and the bridges from config.yml. Returns false if the gateway cannot start. */
     private boolean loadBridges() {
@@ -164,7 +164,7 @@ public final class BridgePlugin extends JavaPlugin {
         return null;
     }
 
-    // ------------------------------------------------------------------ Simple Voice Chat events
+    // ------- Simple Voice Chat events
 
     void onVoicechatApi(VoicechatServerApi api) {
         this.voicechatApi = api;
@@ -206,7 +206,7 @@ public final class BridgePlugin extends JavaPlugin {
         for (Bridge bridge : bridges) bridge.onLeave(event.getPlayerUuid());
     }
 
-    // ------------------------------------------------------------------ commands
+    // ------ commands
 
     @Override
     public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
