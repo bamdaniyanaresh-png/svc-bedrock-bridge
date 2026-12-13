@@ -26,7 +26,7 @@ Android mod (Bedrock)  --UDP-->  this plugin (Java server)  <-->  Simple Voice C
 2. Actions -> **Build plugin** -> Run workflow.
 3. Download the artifact `BedrockVoiceBridge` -> `BedrockVoiceBridge-0.2.0.jar`.
 
-If the build cannot find the Simple Voice Chat API, change `voicechatApiVersion` in `gradle.properties`
+If the build cannot find the Simple Voice Chat API, change `voicechatApiVersion` in `gradle.properties` (default 2.5.0, the oldest API that is enough; newer ones work too)
 (existing versions: https://maven.maxhenkel.de/repository/public/de/maxhenkel/voicechat/voicechat-api/).
 
 ## Install
