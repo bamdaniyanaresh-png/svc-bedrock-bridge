@@ -35,6 +35,11 @@ final class Gateway {
         void onBedrockVoice(int senderId, byte[] opus);
     }
 
+    /** Sends a UDP packet to a Bedrock player (own socket, or the shared socket of Simple Voice Chat). */
+    interface PacketSender {
+        void send(byte[] data, int len, InetSocketAddress to) throws IOException;
+    }
+
     private static final int PKT_HELLO = 0;
     private static final int PKT_VOICE = 1;
     private static final int PKT_DIAG = 2;
@@ -93,7 +98,8 @@ final class Gateway {
         }
     }
 
-    private final DatagramSocket socket;
+    private final DatagramSocket socket; // null when the socket of Simple Voice Chat is shared
+    private final PacketSender sender;
     private final Logger log;
     private final boolean debug;
     private final double range;
@@ -106,19 +112,49 @@ final class Gateway {
     private long lastCleanupMs = 0;
     private Thread reader;
 
+    /** Own UDP port. */
     Gateway(String bindHost, int port, double range, boolean allowOtherRooms, Logger log, boolean debug)
             throws SocketException {
-        this.socket = (bindHost == null || bindHost.isBlank())
+        DatagramSocket own = (bindHost == null || bindHost.isBlank())
                 ? new DatagramSocket(port)
                 : new DatagramSocket(new InetSocketAddress(bindHost, port));
-        this.socket.setSoTimeout(500);
+        own.setSoTimeout(500);
+        this.socket = own;
+        this.sender = (data, len, to) -> own.send(new DatagramPacket(data, len, to));
         this.range = Math.max(range, NEAR + 1);
         this.allowOtherRooms = allowOtherRooms;
         this.log = log;
         this.debug = debug;
     }
 
+    /** Shares the UDP socket of Simple Voice Chat: packets arrive through {@link #receive}. */
+    Gateway(PacketSender sender, double range, boolean allowOtherRooms, Logger log, boolean debug) {
+        this.socket = null;
+        this.sender = sender;
+        this.range = Math.max(range, NEAR + 1);
+        this.allowOtherRooms = allowOtherRooms;
+        this.log = log;
+        this.debug = debug;
+    }
+
+    boolean ownsSocket() {
+        return socket != null;
+    }
+
+    /** A packet that is not a Simple Voice Chat packet arrived on the shared socket. */
+    void receive(InetSocketAddress from, byte[] data, int n) {
+        try {
+            handle(from, data, n);
+        } catch (RuntimeException e) {
+            if (debug) log.warning("gateway packet error: " + e);
+        }
+    }
+
     void start() {
+        if (socket == null) {
+            log.info("Voice gateway shares the UDP port of Simple Voice Chat (waiting for it to start)");
+            return;
+        }
         reader = new Thread(this::readLoop, "vcbridge-gateway");
         reader.setDaemon(true);
         reader.start();
@@ -127,10 +163,10 @@ final class Gateway {
 
     void stop() {
         running = false;
-        socket.close();
+        if (socket != null) socket.close();
     }
 
-    //------ bridge side
+    // ------------------------------------------------------------------ bridge side
 
     void registerBridge(String roomKey, BridgeHandler handler) {
         bridges.put(roomKey, handler);
@@ -178,7 +214,7 @@ final class Gateway {
         return n;
     }
 
-    // ---- network
+    // ------------------------------------------------------------------ network
 
     private void readLoop() {
         byte[] buf = new byte[1500];
@@ -276,13 +312,13 @@ final class Gateway {
 
     private void send(InetSocketAddress to, byte[] data, int len) {
         try {
-            socket.send(new DatagramPacket(data, len, to));
+            sender.send(data, len, to);
         } catch (IOException e) {
             if (debug) log.warning("gateway send error: " + e.getMessage());
         }
     }
 
-    // ------- membership
+    // ------------------------------------------------------------------ membership
 
     private synchronized BedrockClient join(InetSocketAddress address, String roomKey) {
         BedrockClient existing = clients.get(address);
