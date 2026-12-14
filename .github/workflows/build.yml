@@ -21,4 +21,3 @@ jobs:
         with:
           name: BedrockVoiceBridge
           path: build/libs/BedrockVoiceBridge-*.jar
-          
