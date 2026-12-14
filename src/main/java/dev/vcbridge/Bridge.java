@@ -10,6 +10,7 @@ import java.util.Iterator;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicLong;
 import java.util.logging.Logger;
 
 /**
@@ -43,6 +44,13 @@ final class Bridge implements Gateway.BridgeHandler {
     private final Map<UUID, JavaPlayer> members = new ConcurrentHashMap<>();
     private final Map<String, StaticAudioChannel> channels = new ConcurrentHashMap<>(); // "senderId:listenerUuid"
     private final Map<Integer, Long> lastBedrockPacket = new ConcurrentHashMap<>();
+
+    // counters for /vcbridge status
+    private final AtomicLong micFrames = new AtomicLong();      // frames from Java players of the group
+    private final AtomicLong sentToBedrock = new AtomicLong();  // ... delivered to Bedrock players
+    private final AtomicLong bedrockFrames = new AtomicLong();  // frames from Bedrock players
+    private final AtomicLong playedToJava = new AtomicLong();   // ... handed to Simple Voice Chat
+    private final AtomicLong channelFails = new AtomicLong();   // ... could not be played (no channel)
 
     Bridge(String name, String password, String roomKey, Gateway gateway, Logger log) {
         this.name = name;
@@ -122,17 +130,34 @@ final class Bridge implements Gateway.BridgeHandler {
     /** A Java player of the group spoke: forward the Opus frame to the Bedrock side. */
     void onMicrophone(UUID playerId, byte[] opus) {
         JavaPlayer player = members.get(playerId);
-        if (player != null) gateway.sendFromJava(roomKey, player.roomId, opus);
+        if (player == null) return;
+        long n = micFrames.incrementAndGet();
+        int recipients = gateway.sendFromJava(roomKey, player.roomId, opus);
+        sentToBedrock.addAndGet(recipients);
+        if (n == 1) {
+            log.info("[" + name + "] first microphone frame from a Java player of the group ("
+                    + recipients + " Bedrock player(s) in the room)");
+        }
     }
 
     /** A Bedrock player spoke: play the Opus frame to every Java player of the group. */
     @Override
     public void onBedrockVoice(int senderId, byte[] opus) {
+        long n = bedrockFrames.incrementAndGet();
+        if (n == 1) {
+            log.info("[" + name + "] first voice frame from a Bedrock player (" + members.size()
+                    + " Java player(s) in the group)");
+        }
         if (members.isEmpty()) return;
         lastBedrockPacket.put(senderId, System.currentTimeMillis());
         for (JavaPlayer player : members.values()) {
             StaticAudioChannel channel = channelFor(senderId, player.connection);
-            if (channel != null) channel.send(opus);
+            if (channel != null) {
+                channel.send(opus);
+                playedToJava.incrementAndGet();
+            } else {
+                channelFails.incrementAndGet();
+            }
         }
     }
 
@@ -178,6 +203,9 @@ final class Bridge implements Gateway.BridgeHandler {
     String status() {
         return name + ": room '" + roomKey + "', Bedrock players: " + gateway.bedrockCount(roomKey)
                 + ", Java players in group: " + members.size()
-                + (group == null ? ", group: not created yet" : "");
+                + (group == null ? ", group: not created yet" : "")
+                + " | Java->Bedrock frames: mic=" + micFrames.get() + " delivered=" + sentToBedrock.get()
+                + " | Bedrock->Java frames: received=" + bedrockFrames.get() + " played=" + playedToJava.get()
+                + " failed=" + channelFails.get();
     }
 }

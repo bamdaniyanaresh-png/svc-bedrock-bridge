@@ -108,8 +108,10 @@ final class Gateway {
     private final Map<InetSocketAddress, BedrockClient> clients = new ConcurrentHashMap<>();
     private final Map<String, Room> rooms = new ConcurrentHashMap<>();
     private final Map<String, BridgeHandler> bridges = new ConcurrentHashMap<>();
+    private final Map<String, Long> unknownRoomLog = new ConcurrentHashMap<>();
     private volatile boolean running = true;
     private long lastCleanupMs = 0;
+    private volatile long lastErrorLogMs = 0;
     private Thread reader;
 
     /** Own UDP port. */
@@ -196,12 +198,17 @@ final class Gateway {
     }
 
     /** A Java player of the group spoke: send his Opus frame to every Bedrock player of the room. */
-    void sendFromJava(String roomKey, int javaId, byte[] opus) {
+    int sendFromJava(String roomKey, int javaId, byte[] opus) {
         Room room = rooms.get(roomKey);
-        if (room == null) return;
+        if (room == null) return 0;
+        int sent = 0;
         for (Member m : room.members.values()) {
-            if (m instanceof BedrockClient c) sendVoice(c.address, javaId, 255, opus);
+            if (m instanceof BedrockClient c) {
+                sendVoice(c.address, javaId, 255, opus);
+                sent++;
+            }
         }
+        return sent;
     }
 
     int bedrockCount(String roomKey) {
@@ -229,7 +236,11 @@ final class Gateway {
             } catch (IOException e) {
                 if (running && debug) log.warning("gateway receive error: " + e.getMessage());
             } catch (RuntimeException e) {
-                if (debug) log.warning("gateway packet error: " + e);
+                long now = System.currentTimeMillis();
+                if (now - lastErrorLogMs > 30_000) { // never hide errors, but do not flood the console
+                    lastErrorLogMs = now;
+                    log.log(java.util.logging.Level.WARNING, "gateway packet error", e);
+                }
             }
         }
     }
@@ -250,13 +261,33 @@ final class Gateway {
     private void handleHello(InetSocketAddress from, byte[] data, int n) {
         String key = new String(data, 1, Math.min(n - 1, MAX_KEY_BYTES), StandardCharsets.UTF_8).trim();
         if (key.isEmpty()) key = "default";
-        if (!allowOtherRooms && !bridges.containsKey(key)) return; // unknown room: stay silent
+        if (!allowOtherRooms && !bridges.containsKey(key)) {
+            // Not a configured room (for example "lobby", or a typo in Room/PIN): answer with id 0 so the
+            // mod does not keep reconnecting, but do not let it join anything.
+            logUnknownRoom(from, key);
+            byte[] ack = {PKT_ACK, 0, 0, 0};
+            send(from, ack, ack.length);
+            return;
+        }
         BedrockClient client = join(from, key);
         if (client == null) return;
         Room room = rooms.get(key);
         int members = room == null ? 1 : Math.min(room.members.size(), 255);
         byte[] ack = {PKT_ACK, (byte) (client.id >> 8), (byte) client.id, (byte) members};
         send(from, ack, ack.length);
+    }
+
+    /** Tells the admin about a room that is not configured (usually a typo), at most once per 30 s per client. */
+    private void logUnknownRoom(InetSocketAddress from, String key) {
+        if ("lobby".equals(key)) return; // the mod says hello from "lobby" while its Room is 0
+        long now = System.currentTimeMillis();
+        String id = from.getAddress().getHostAddress() + ":" + from.getPort() + "/" + key;
+        Long last = unknownRoomLog.get(id);
+        if (last != null && now - last < 30_000) return;
+        if (unknownRoomLog.size() > 500) unknownRoomLog.clear();
+        unknownRoomLog.put(id, now);
+        log.info("Ignored hello for room '" + key + "' from " + from.getAddress().getHostAddress() + ":"
+                + from.getPort() + " (not in config.yml - check Room and PIN)");
     }
 
     private void handlePosition(InetSocketAddress from, byte[] data, int n) {

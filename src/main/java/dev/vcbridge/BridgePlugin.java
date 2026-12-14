@@ -184,10 +184,28 @@ public final class BridgePlugin extends JavaPlugin {
         VoicechatConnection sender = event.getSenderConnection();
         if (sender == null || sender.getPlayer() == null) return;
         Bridge bridge = bridgeFor(sender.getGroup());
-        if (bridge == null) return;
+        if (bridge == null) {
+            hintNotInBridge(sender);
+            return;
+        }
         byte[] opus = event.getPacket().getOpusEncodedData();
         if (opus == null || opus.length == 0) return;
         bridge.onMicrophone(sender.getPlayer().getUuid(), opus);
+    }
+
+    private final java.util.Map<UUID, Long> lastHint = new java.util.concurrent.ConcurrentHashMap<>();
+
+    /** A player speaks but is not in a bridge group: say so in the console (at most every 60 s per player). */
+    private void hintNotInBridge(VoicechatConnection sender) {
+        UUID id = sender.getPlayer().getUuid();
+        long now = System.currentTimeMillis();
+        Long last = lastHint.get(id);
+        if (last != null && now - last < 60_000) return;
+        lastHint.put(id, now);
+        Group group = sender.getGroup();
+        getLogger().info("A player is speaking but is not in a bridge group (group: "
+                + (group == null ? "none" : "'" + group.getName() + "'")
+                + "). Join the group named in config.yml to be heard by the Bedrock players.");
     }
 
     void onJoinGroup(JoinGroupEvent event) {
