@@ -7,10 +7,12 @@ author: bamdaniyanaresh-png
 depend: [voicechat]
 commands:
   vcbridge:
-    description: Bedrock Voice Bridge status and reload
-    usage: /vcbridge <status|reload>
-    permission: vcbridge.admin
+    description: Bedrock Voice Bridge
+    usage: /vcbridge <status|reload|group <name> [password]>
 permissions:
   vcbridge.admin:
-    description: Use /vcbridge
+    description: /vcbridge status and /vcbridge reload
     default: op
+  vcbridge.group:
+    description: /vcbridge group <name> [password] (create a voice group for the Bedrock players)
+    default: true
