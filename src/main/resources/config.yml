@@ -1,29 +1,42 @@
 # Bedrock Voice Bridge
 #
-# This plugin is the voice server of the Android (LeviLauncher) mod. The mod connects to THIS server,
-# so no separate relay (Termux / server.py) is needed.
+# This plugin is the voice server of the Android (LeviLauncher) mod. The mod connects to THIS Java server.
+# Java players use Simple Voice Chat groups. Bedrock players type the SAME group name and password in the mod.
+
 gateway:
-  # "" = listen on all addresses of this machine
+  # false = the plugin opens its own UDP port (below). Open that port in the firewall / hosting panel.
+  # true  = the Bedrock mod uses the SAME UDP port as Simple Voice Chat (only one UDP port has to be open).
+  #         The plugin replaces the socket of Simple Voice Chat and sorts the packets (Simple Voice Chat packets
+  #         start with 0xFF). Only one addon can do this. Needs a server restart.
+  share-svc-port: false
+  # "" = listen on all addresses
   bind: ""
-  # UDP port that the Android mod connects to. It must be open (firewall / hosting panel) and it must be
-  # different from the port of Simple Voice Chat (24454 by default).
+  # Own UDP port (used when share-svc-port is false). Must differ from the port of Simple Voice Chat (24454).
   port: 24455
   # Between Bedrock players: voice fades with distance up to this many blocks (needs the position hook of the mod)
   range: 48
-  # false = only the rooms listed in "bridges" below are allowed (recommended).
-  # true  = every Room/PIN of the mod works as a plain Bedrock-only voice room.
-  allow-other-rooms: false
+  # Old style "Room/PIN" keys of the first mod version (r4-pin). Leave false.
+  allow-other-rooms: true
 
-# Every bridge connects ONE Simple Voice Chat group with ONE room of the Android mod.
-#  name:     name of the voice group that Java players join (in the Simple Voice Chat menu)
-#  password: optional group password ("" = none)
-#  room:     Room number set in the Android mod (1-99)
-#  pin:      Room PIN set in the Android mod (letters/numbers, not case sensitive). Use a hard one!
+groups:
+  # true = a Bedrock player (or /vcbridge group) can create a voice group by typing a name and a password.
+  # The plugin creates the group in Simple Voice Chat. Java players join it in the voice chat menu with the same
+  # password. The group is removed again when nobody has used it for the time below.
+  allow-dynamic: true
+  max-dynamic: 20
+  remove-after-idle-minutes: 10
+
+limits:
+  max-clients: 200
+  # Per IP address (not for the tunnel / localhost). 0 = no limit
+  max-clients-per-ip: 32
+
+# Permanent groups (created when the server starts, never removed).
+#  name:     group name (letters, digits, space, _ and -, max 24)
+#  password: group password ("" = none; letters, digits, _ and -, max 16)
 bridges:
   - name: "Bedrock Bridge"
     password: ""
-    room: 4
-    pin: "changeme"
 
 # Prints connection problems in the console.
 debug: false
